@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Сканер QR склада</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 18px; font-family: Arial, sans-serif; background: var(--tg-theme-bg-color, #f4f4f4); color: var(--tg-theme-text-color, #111); }
+    h2 { margin: 4px 0 12px; font-size: 20px; }
+    p { line-height: 1.4; color: var(--tg-theme-hint-color, #666); }
+    #reader { width: 100%; max-width: 520px; margin: 16px auto; overflow: hidden; border-radius: 12px; }
+    button { width: 100%; padding: 14px; border: 0; border-radius: 10px; font-size: 16px; background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, white); }
+    #status { text-align: center; min-height: 24px; }
+  </style>
+</head>
+<body>
+  <h2>📷 Сканер QR склада</h2>
+  <p>Разрешите доступ к камере и наведите её на QR-код стеллажа, яруса или паллетоместа.</p>
+  <div id="reader"></div>
+  <p id="status">Запрашиваем доступ к камере…</p>
+  <button id="close" type="button">Закрыть сканер</button>
+<script>
+(() => {
+  const tg = window.Telegram?.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+  const status = document.getElementById('status');
+  let scanner;
+  let sent = false;
+  function result(text) {
+    if (sent) return;
+    sent = true;
+    status.textContent = 'QR-код распознан: ' + text;
+    try { scanner.stop().catch(() => {}); } catch (_) {}
+    if (tg && typeof tg.sendData === 'function') {
+      tg.sendData(text.trim());
+      setTimeout(() => tg.close(), 300);
+    } else {
+      status.textContent = 'Откройте сканер через кнопку в Telegram. Распознано: ' + text;
+      sent = false;
+    }
+  }
+  async function start() {
+    if (!window.Html5Qrcode) {
+      status.textContent = 'Не удалось загрузить модуль сканирования. Проверьте интернет.';
+      return;
+    }
+    scanner = new Html5Qrcode('reader');
+    try {
+      await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 250, height: 250 } }, result, () => {});
+      status.textContent = 'Камера включена. Наведите её на QR-код.';
+    } catch (e) {
+      status.textContent = 'Не удалось открыть камеру. Разрешите доступ к камере в настройках Telegram и браузера.';
+    }
+  }
+  document.getElementById('close').addEventListener('click', async () => {
+    try { if (scanner) await scanner.stop(); } catch (_) {}
+    if (tg) tg.close();
+  });
+  start();
+})();
+</script>
+</body>
+</html>
